@@ -1,0 +1,28 @@
+name: fix-verify
+on: push
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 5
+      - name: Tree under test
+        shell: bash
+        run: git log -3 --format='%H %T %s'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: UNC and drive-letter pattern tests (verbose)
+        shell: bash
+        run: go test ./internal/filter/ -count=1 -v -run 'TestMatchUNCPaths|TestMatch$|TestList$' 2>&1 | tail -80
+      - name: filter package
+        shell: bash
+        run: go test ./internal/filter/... -count=1
+      - name: archiver, fs and cmd/restic exclude tests
+        shell: bash
+        run: go test ./internal/archiver/... ./internal/fs/... -count=1 && go test ./cmd/restic/ -count=1 -run 'Exclude|Include|Backup'
+      - name: gofmt
+        shell: bash
+        run: test -z "$(gofmt -l internal/filter)" && echo gofmt-clean
